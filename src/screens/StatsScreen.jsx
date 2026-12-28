@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { BackupSection } from '../components/BackupSection'
 import { PastWorkoutForm } from '../components/PastWorkoutForm'
 import { useAppData } from '../hooks/AppDataContext'
 import { useUndoToast } from '../hooks/UndoToastContext'
@@ -44,6 +45,42 @@ export function StatsScreen() {
   const [customEnd, setCustomEnd] = useState(dateInputValue(Date.now()))
   const [showPastForm, setShowPastForm] = useState(false)
   const [expandedId, setExpandedId] = useState(null)
+  const pushedHistoryFor = useRef(null)
+
+  // An expanded drawer pushes a history entry so the hardware/browser back button
+  // collapses it instead of navigating away from (or exiting) the app.
+  useEffect(() => {
+    function onPopState() {
+      if (pushedHistoryFor.current) {
+        pushedHistoryFor.current = null
+        setExpandedId(null)
+      }
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  function collapseExpanded() {
+    setExpandedId(null)
+    if (pushedHistoryFor.current) {
+      pushedHistoryFor.current = null
+      history.back()
+    }
+  }
+
+  function handleToggle(id) {
+    if (expandedId === id) {
+      collapseExpanded()
+      return
+    }
+    if (expandedId == null) {
+      history.pushState({ sessionDrawer: id }, '')
+    } else {
+      history.replaceState({ sessionDrawer: id }, '')
+    }
+    pushedHistoryFor.current = id
+    setExpandedId(id)
+  }
 
   const [rangeStart, rangeEnd] = useMemo(
     () => rangeForMode(mode, customStart, customEnd),
@@ -69,7 +106,7 @@ export function StatsScreen() {
 
   function handleDelete(workout) {
     deleteWorkout(workout.id)
-    setExpandedId(null)
+    collapseExpanded()
     showUndo(`Session deleted · ${formatDateShort(workout.startTime)}`, () =>
       restoreWorkout(workout),
     )
@@ -162,11 +199,15 @@ export function StatsScreen() {
             workout={workout}
             availableTags={availableTags}
             expanded={expandedId === workout.id}
-            onToggle={() => setExpandedId((id) => (id === workout.id ? null : workout.id))}
+            onToggle={() => handleToggle(workout.id)}
             onUpdate={(patch) => updateWorkout(workout.id, patch)}
             onDelete={() => handleDelete(workout)}
           />
         ))}
+      </div>
+
+      <div className="mt-6">
+        <BackupSection />
       </div>
     </div>
   )

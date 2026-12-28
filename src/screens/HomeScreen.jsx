@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { ExerciseLogForm } from '../components/ExerciseLogForm'
 import { GoalsSection } from '../components/GoalsSection'
 import { PastWorkoutForm } from '../components/PastWorkoutForm'
 import { TagPills } from '../components/TagPills'
@@ -11,6 +12,7 @@ export function HomeScreen() {
   const {
     activeWorkout,
     goals,
+    splits,
     startWorkout,
     stopWorkout,
     undoStopWorkout,
@@ -22,6 +24,10 @@ export function HomeScreen() {
   const { showUndo } = useUndoToast()
   const [showPastForm, setShowPastForm] = useState(false)
   const [preStartTags, setPreStartTags] = useState([])
+  const [showExerciseLog, setShowExerciseLog] = useState(false)
+  const [lastStoppedWorkoutId, setLastStoppedWorkoutId] = useState(null)
+
+  const loggingWorkoutId = activeWorkout?.id ?? lastStoppedWorkoutId
 
   const elapsed = useElapsedSeconds(activeWorkout?.startTime ?? null)
 
@@ -34,9 +40,11 @@ export function HomeScreen() {
     setPreStartTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]))
   }
 
-  function handleStart() {
-    startWorkout(preStartTags)
+  function handleStart(tags = preStartTags) {
+    startWorkout(tags)
     setPreStartTags([])
+    setLastStoppedWorkoutId(null)
+    setShowExerciseLog(false)
   }
 
   function handleStop() {
@@ -44,6 +52,7 @@ export function HomeScreen() {
     const tags = activeWorkout.tags ?? []
     const id = stopWorkout()
     if (!id) return
+    setLastStoppedWorkoutId(id)
     showUndo(`Workout saved · ${formatHoursMinutes(elapsed)}`, () =>
       undoStopWorkout(id, startTime, tags),
     )
@@ -61,6 +70,24 @@ export function HomeScreen() {
         <h1 className="text-sm font-medium uppercase tracking-wide text-zinc-500">Gym Tracker</h1>
 
         <GoalsSection />
+
+        {!activeWorkout && splits.length > 0 && (
+          <div className="space-y-1">
+            <span className="text-xs text-zinc-500">Splits</span>
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {splits.map((split) => (
+                <button
+                  key={split.id}
+                  type="button"
+                  onClick={() => handleStart([split.tag])}
+                  className="shrink-0 rounded-full bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-200 active:bg-zinc-800"
+                >
+                  ▶ {split.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {activeWorkout ? (
           <div className="flex flex-col items-center gap-2 pt-2">
@@ -124,7 +151,7 @@ export function HomeScreen() {
           <>
             <button
               type="button"
-              onClick={handleStart}
+              onClick={() => handleStart()}
               className="w-full rounded-2xl bg-lime-500 py-5 text-lg font-bold text-zinc-950 shadow-lg shadow-lime-500/20 active:bg-lime-400"
             >
               Start Workout
@@ -145,6 +172,19 @@ export function HomeScreen() {
             onCancel={() => setShowPastForm(false)}
             availableTags={availableTags}
           />
+        )}
+
+        {loggingWorkoutId && !showPastForm && (
+          <>
+            <button
+              type="button"
+              onClick={() => setShowExerciseLog((v) => !v)}
+              className="w-full text-center text-sm text-zinc-500 underline-offset-4 active:text-zinc-300"
+            >
+              {showExerciseLog ? 'Hide Exercise Log' : '+ Log Exercise'}
+            </button>
+            {showExerciseLog && <ExerciseLogForm workoutId={loggingWorkoutId} />}
+          </>
         )}
       </div>
     </div>

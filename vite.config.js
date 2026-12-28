@@ -5,6 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
 export default defineConfig({
+  base: '/GymTracker/',
   server: {
     host: true,
   },
@@ -22,8 +23,8 @@ export default defineConfig({
         background_color: '#0b0f0d',
         display: 'standalone',
         orientation: 'portrait',
-        start_url: '/',
-        scope: '/',
+        start_url: '/GymTracker/',
+        scope: '/GymTracker/',
         icons: [
           {
             src: 'icons/icon-192.png',

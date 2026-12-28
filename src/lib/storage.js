@@ -3,6 +3,9 @@ export const KEYS = {
   prs: 'gym_prs',
   activeWorkout: 'gym_active_workout',
   goals: 'gym_goals',
+  splits: 'gym_splits',
+  exerciseLogs: 'gym_exercise_logs',
+  splitsSeeded: 'gym_splits_seeded',
 }
 
 export function loadJSON(key, fallback) {

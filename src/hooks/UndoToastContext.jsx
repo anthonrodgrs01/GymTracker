@@ -27,20 +27,32 @@ export function UndoToastProvider({ children }) {
     dismiss()
   }, [toast, dismiss])
 
+  // Plain informational toast (e.g. "New PR!") — no Undo button since there's nothing to undo.
+  const showToast = useCallback(
+    (message) => {
+      if (timerRef.current) clearTimeout(timerRef.current)
+      setToast({ message, onUndo: null })
+      timerRef.current = setTimeout(dismiss, AUTO_DISMISS_MS)
+    },
+    [dismiss],
+  )
+
   return (
-    <UndoToastContext.Provider value={{ showUndo }}>
+    <UndoToastContext.Provider value={{ showUndo, showToast }}>
       {children}
       {toast && (
         <div className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center px-4">
           <div className="pointer-events-auto flex items-center gap-3 rounded-full bg-zinc-800/95 px-4 py-3 text-sm text-zinc-100 shadow-lg shadow-black/40 ring-1 ring-white/10 backdrop-blur">
             <span>{toast.message}</span>
-            <button
-              type="button"
-              onClick={handleUndo}
-              className="font-semibold text-lime-400 active:text-lime-300"
-            >
-              Undo
-            </button>
+            {toast.onUndo && (
+              <button
+                type="button"
+                onClick={handleUndo}
+                className="font-semibold text-lime-400 active:text-lime-300"
+              >
+                Undo
+              </button>
+            )}
           </div>
         </div>
       )}

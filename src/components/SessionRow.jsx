@@ -1,6 +1,14 @@
+import { useEffect, useRef, useState } from 'react'
 import { TrashIcon } from './icons'
 import { TagPills } from './TagPills'
-import { formatDateLabel, formatHoursMinutes, formatTimeOfDay } from '../lib/time'
+import {
+  combineDateAndTime,
+  dateInputValue,
+  formatDateLabel,
+  formatHoursMinutes,
+  formatTimeOfDay,
+  timeInputValue,
+} from '../lib/time'
 
 const STEP_MS = 5 * 60 * 1000
 const MIN_DURATION_MS = 60 * 1000
@@ -8,6 +16,19 @@ const MIN_DURATION_MS = 60 * 1000
 export function SessionRow({ workout, availableTags = [], expanded, onToggle, onUpdate, onDelete }) {
   const { startTime, endTime, durationSeconds } = workout
   const tags = workout.tags ?? []
+  const rowRef = useRef(null)
+
+  // Tapping outside the expanded drawer should collapse it instead of leaving it stuck open.
+  useEffect(() => {
+    if (!expanded) return undefined
+    function handlePointerDown(e) {
+      if (rowRef.current && !rowRef.current.contains(e.target)) {
+        onToggle()
+      }
+    }
+    document.addEventListener('pointerdown', handlePointerDown)
+    return () => document.removeEventListener('pointerdown', handlePointerDown)
+  }, [expanded, onToggle])
 
   function toggleTag(tag) {
     const nextTags = tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag]
@@ -26,13 +47,25 @@ export function SessionRow({ workout, availableTags = [], expanded, onToggle, on
     onUpdate({ startTime, endTime: next })
   }
 
+  function commitStart(newStart) {
+    if (newStart == null || newStart >= endTime - MIN_DURATION_MS) return false
+    onUpdate({ startTime: newStart, endTime })
+    return true
+  }
+
+  function commitEnd(newEnd) {
+    if (newEnd == null || newEnd <= startTime + MIN_DURATION_MS) return false
+    onUpdate({ startTime, endTime: newEnd })
+    return true
+  }
+
   const canDecreaseStart = startTime - STEP_MS < endTime - MIN_DURATION_MS
   const canIncreaseStart = startTime + STEP_MS < endTime - MIN_DURATION_MS
   const canDecreaseEnd = endTime - STEP_MS > startTime + MIN_DURATION_MS
   const canIncreaseEnd = endTime + STEP_MS > startTime + MIN_DURATION_MS
 
   return (
-    <div className="overflow-hidden rounded-xl bg-zinc-900">
+    <div ref={rowRef} className="overflow-hidden rounded-xl bg-zinc-900">
       <button type="button" onClick={onToggle} className="flex w-full items-center justify-between px-4 py-3 text-left">
         <div>
           <p className="font-semibold text-zinc-100">{formatDateLabel(startTime)}</p>
@@ -52,19 +85,21 @@ export function SessionRow({ workout, availableTags = [], expanded, onToggle, on
         <div className="space-y-4 border-t border-white/5 px-4 py-4">
           <EditRow
             label="Start Time"
-            value={formatTimeOfDay(startTime)}
+            epoch={startTime}
             onDecrease={() => nudgeStart(-STEP_MS)}
             onIncrease={() => nudgeStart(STEP_MS)}
             canDecrease={canDecreaseStart}
             canIncrease={canIncreaseStart}
+            onCommitTime={commitStart}
           />
           <EditRow
             label="End Time"
-            value={formatTimeOfDay(endTime)}
+            epoch={endTime}
             onDecrease={() => nudgeEnd(-STEP_MS)}
             onIncrease={() => nudgeEnd(STEP_MS)}
             canDecrease={canDecreaseEnd}
             canIncrease={canIncreaseEnd}
+            onCommitTime={commitEnd}
           />
 
           <p className="text-center text-sm text-zinc-400">
@@ -92,7 +127,21 @@ export function SessionRow({ workout, availableTags = [], expanded, onToggle, on
   )
 }
 
-function EditRow({ label, value, onDecrease, onIncrease, canDecrease, canIncrease }) {
+function EditRow({ label, epoch, onDecrease, onIncrease, canDecrease, canIncrease, onCommitTime }) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(() => timeInputValue(epoch))
+
+  function startEditing() {
+    setDraft(timeInputValue(epoch))
+    setEditing(true)
+  }
+
+  function commit() {
+    const newEpoch = combineDateAndTime(dateInputValue(epoch), draft)
+    onCommitTime(newEpoch)
+    setEditing(false)
+  }
+
   return (
     <div className="flex items-center justify-between">
       <span className="text-xs text-zinc-500">{label}</span>
@@ -105,7 +154,27 @@ function EditRow({ label, value, onDecrease, onIncrease, canDecrease, canIncreas
         >
           -5m
         </button>
-        <span className="w-20 text-center font-mono text-sm text-zinc-100">{value}</span>
+        {editing ? (
+          <input
+            type="time"
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur()
+            }}
+            className="w-24 rounded-md bg-zinc-800 px-1 py-1 text-center font-mono text-sm text-zinc-100"
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={startEditing}
+            className="w-20 text-center font-mono text-sm text-zinc-100 underline decoration-zinc-600 decoration-dotted underline-offset-4"
+          >
+            {formatTimeOfDay(epoch)}
+          </button>
+        )}
         <button
           type="button"
           onClick={onIncrease}

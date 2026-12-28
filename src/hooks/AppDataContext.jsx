@@ -1,9 +1,22 @@
 import { createContext, useContext, useMemo, useRef, useState } from 'react'
 import { KEYS, loadJSON, saveJSON } from '../lib/storage'
 import { makeId } from '../lib/id'
-import { MAX_GOALS } from '../lib/constants'
+import { DEFAULT_SPLITS, MAX_GOALS } from '../lib/constants'
 
 const AppDataContext = createContext(null)
+
+function seedDefaultSplits() {
+  if (loadJSON(KEYS.splitsSeeded, false)) return loadJSON(KEYS.splits, [])
+  const existing = loadJSON(KEYS.splits, [])
+  if (existing.length > 0) {
+    saveJSON(KEYS.splitsSeeded, true)
+    return existing
+  }
+  const seeded = DEFAULT_SPLITS.map((split) => ({ ...split, id: makeId(), createdAt: Date.now() }))
+  saveJSON(KEYS.splits, seeded)
+  saveJSON(KEYS.splitsSeeded, true)
+  return seeded
+}
 
 export function AppDataProvider({ children }) {
   const [workouts, setWorkoutsState] = useState(() => loadJSON(KEYS.workouts, []))
@@ -12,6 +25,8 @@ export function AppDataProvider({ children }) {
     loadJSON(KEYS.activeWorkout, null),
   )
   const [goals, setGoalsState] = useState(() => loadJSON(KEYS.goals, []))
+  const [splits, setSplitsState] = useState(seedDefaultSplits)
+  const [exerciseLogs, setExerciseLogsState] = useState(() => loadJSON(KEYS.exerciseLogs, []))
 
   // Updater functions passed to setState must stay pure (React Strict Mode replays them),
   // so side effects like saving a stopped workout read this ref instead of nesting setState calls.
@@ -19,6 +34,8 @@ export function AppDataProvider({ children }) {
   activeWorkoutRef.current = activeWorkout
   const goalsRef = useRef(goals)
   goalsRef.current = goals
+  const prsRef = useRef(prs)
+  prsRef.current = prs
 
   function setWorkouts(updater) {
     setWorkoutsState((prev) => {
@@ -52,9 +69,27 @@ export function AppDataProvider({ children }) {
     })
   }
 
+  function setSplits(updater) {
+    setSplitsState((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater
+      saveJSON(KEYS.splits, next)
+      return next
+    })
+  }
+
+  function setExerciseLogs(updater) {
+    setExerciseLogsState((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater
+      saveJSON(KEYS.exerciseLogs, next)
+      return next
+    })
+  }
+
   const api = useMemo(() => {
+    // The active workout gets its id up front (not just when stopped) so exercises can be
+    // logged against it mid-session; stopWorkout() carries that same id into the saved record.
     function startWorkout(tags = []) {
-      setActiveWorkout({ startTime: Date.now(), tags })
+      setActiveWorkout({ id: makeId(), startTime: Date.now(), tags })
     }
 
     function adjustActiveStartTime(deltaMinutes) {
@@ -74,24 +109,24 @@ export function AppDataProvider({ children }) {
       })
     }
 
-    // Returns the saved workout id so callers can offer an undo that restores the active session.
+    // Returns the saved workout id (same id the active session had) so callers can offer an
+    // undo that restores the active session, and so any mid-session exercise logs stay attached.
     function stopWorkout() {
       const prev = activeWorkoutRef.current
       if (!prev) return null
       const endTime = Date.now()
       const durationSeconds = Math.max(1, Math.round((endTime - prev.startTime) / 1000))
-      const savedId = makeId()
       setWorkouts((list) => [
-        { id: savedId, startTime: prev.startTime, endTime, durationSeconds, tags: prev.tags ?? [] },
+        { id: prev.id, startTime: prev.startTime, endTime, durationSeconds, tags: prev.tags ?? [] },
         ...list,
       ])
       setActiveWorkout(null)
-      return savedId
+      return prev.id
     }
 
     function undoStopWorkout(workoutId, startTime, tags = []) {
       setWorkouts((list) => list.filter((w) => w.id !== workoutId))
-      setActiveWorkout({ startTime, tags })
+      setActiveWorkout({ id: workoutId, startTime, tags })
     }
 
     function addWorkout({ startTime, endTime, tags = [] }) {
@@ -177,6 +212,81 @@ export function AppDataProvider({ children }) {
       setGoals((list) => [...list, goal].sort((a, b) => a.createdAt - b.createdAt))
     }
 
+    function addSplit({ name, tag, exerciseNames }) {
+      const split = { id: makeId(), name, tag, exerciseNames, createdAt: Date.now() }
+      setSplits((list) => [...list, split])
+      return split
+    }
+
+    function updateSplit(id, patch) {
+      setSplits((list) => list.map((s) => (s.id === id ? { ...s, ...patch } : s)))
+    }
+
+    function deleteSplit(id) {
+      let removed = null
+      setSplits((list) => {
+        removed = list.find((s) => s.id === id) ?? null
+        return list.filter((s) => s.id !== id)
+      })
+      return removed
+    }
+
+    function restoreSplit(split) {
+      setSplits((list) => [...list, split].sort((a, b) => a.createdAt - b.createdAt))
+    }
+
+    // Logs a set and, if it beats (or starts) the exercise's PR, quietly records that too.
+    // Returns { log, newPR } so the caller can show a "New PR!" toast.
+    function addExerciseLog({ workoutId, exercise, weight, reps, sets }) {
+      const log = {
+        id: makeId(),
+        workoutId,
+        exercise,
+        weight,
+        reps,
+        sets,
+        date: new Date().toISOString(),
+      }
+      setExerciseLogs((list) => [log, ...list])
+
+      const currentBest = prsRef.current.find((p) => p.exercise === exercise)
+      let newPR = null
+      if (!currentBest || weight > currentBest.weight) {
+        newPR = addPR({ exercise, weight, reps })
+      }
+      return { log, newPR }
+    }
+
+    function deleteExerciseLog(id) {
+      let removed = null
+      setExerciseLogs((list) => {
+        removed = list.find((l) => l.id === id) ?? null
+        return list.filter((l) => l.id !== id)
+      })
+      return removed
+    }
+
+    function restoreExerciseLog(log) {
+      setExerciseLogs((list) => [log, ...list].sort((a, b) => new Date(b.date) - new Date(a.date)))
+    }
+
+    // Wholesale restore from a backup (Drive or a local file). Missing fields are left untouched.
+    function replaceAllData({
+      workouts: w,
+      prs: p,
+      goals: g,
+      activeWorkout: a,
+      splits: s,
+      exerciseLogs: e,
+    } = {}) {
+      if (Array.isArray(w)) setWorkouts(w)
+      if (Array.isArray(p)) setPrs(p)
+      if (Array.isArray(g)) setGoals(g)
+      if (a !== undefined) setActiveWorkout(a)
+      if (Array.isArray(s)) setSplits(s)
+      if (Array.isArray(e)) setExerciseLogs(e)
+    }
+
     return {
       startWorkout,
       adjustActiveStartTime,
@@ -194,12 +304,20 @@ export function AppDataProvider({ children }) {
       updateGoalTarget,
       deleteGoal,
       restoreGoal,
+      addSplit,
+      updateSplit,
+      deleteSplit,
+      restoreSplit,
+      addExerciseLog,
+      deleteExerciseLog,
+      restoreExerciseLog,
+      replaceAllData,
     }
   }, [])
 
   const value = useMemo(
-    () => ({ workouts, prs, activeWorkout, goals, ...api }),
-    [workouts, prs, activeWorkout, goals, api],
+    () => ({ workouts, prs, activeWorkout, goals, splits, exerciseLogs, ...api }),
+    [workouts, prs, activeWorkout, goals, splits, exerciseLogs, api],
   )
 
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>

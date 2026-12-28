@@ -1,7 +1,8 @@
-import { ChartIcon, TimerIcon, TrophyIcon } from './icons'
+import { ChartIcon, LayersIcon, TimerIcon, TrophyIcon } from './icons'
 
 const TABS = [
   { key: 'home', label: 'Home', Icon: TimerIcon },
+  { key: 'splits', label: 'Splits', Icon: LayersIcon },
   { key: 'prs', label: 'PR Journal', Icon: TrophyIcon },
   { key: 'stats', label: 'Stats', Icon: ChartIcon },
 ]

@@ -3,6 +3,7 @@ import { BottomNav } from './components/BottomNav'
 import { LiveTimerPill } from './components/LiveTimerPill'
 import { HomeScreen } from './screens/HomeScreen'
 import { PRJournalScreen } from './screens/PRJournalScreen'
+import { SplitsScreen } from './screens/SplitsScreen'
 import { StatsScreen } from './screens/StatsScreen'
 
 export default function App() {
@@ -14,6 +15,7 @@ export default function App() {
 
       <main className="flex flex-1 flex-col overflow-y-auto">
         {tab === 'home' && <HomeScreen />}
+        {tab === 'splits' && <SplitsScreen onStarted={() => setTab('home')} />}
         {tab === 'prs' && <PRJournalScreen />}
         {tab === 'stats' && <StatsScreen />}
       </main>

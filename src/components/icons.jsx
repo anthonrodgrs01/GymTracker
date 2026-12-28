@@ -45,6 +45,21 @@ export function ChartIcon({ active }) {
   )
 }
 
+export function LayersIcon({ active }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="h-6 w-6">
+      <path
+        d="m12 3 8 4.5-8 4.5-8-4.5 8-4.5Z"
+        stroke="currentColor"
+        strokeWidth={active ? 2.2 : 1.8}
+        strokeLinejoin="round"
+        opacity={active ? 1 : 0.7}
+      />
+      <path d="m4 12 8 4.5 8-4.5M4 16.5 12 21l8-4.5" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
 export function ChevronDown({ className = 'h-4 w-4' }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className}>
