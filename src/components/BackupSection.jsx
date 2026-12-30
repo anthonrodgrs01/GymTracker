@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useAppData } from '../hooks/AppDataContext'
-import { useGoogleDriveBackup } from '../hooks/useGoogleDriveBackup'
+import { useDriveBackup } from '../hooks/DriveBackupContext'
 import { useUndoToast } from '../hooks/UndoToastContext'
 import { downloadJSON, readFileAsJSON, serializeBackup } from '../lib/backup'
 import { dateInputValue } from '../lib/time'
@@ -8,7 +8,7 @@ import { dateInputValue } from '../lib/time'
 export function BackupSection() {
   const appData = useAppData()
   const { showUndo } = useUndoToast()
-  const drive = useGoogleDriveBackup()
+  const drive = useDriveBackup()
   const fileInputRef = useRef(null)
   const [importError, setImportError] = useState(null)
 
@@ -34,6 +34,8 @@ export function BackupSection() {
         activeWorkout: appData.activeWorkout,
         splits: appData.splits,
         exerciseLogs: appData.exerciseLogs,
+        profile: appData.profile,
+        steps: appData.steps,
       }
       appData.replaceAllData(data)
       setImportError(null)
@@ -78,13 +80,20 @@ export function BackupSection() {
           <div className="flex items-center justify-between">
             <span className="text-sm text-zinc-300">Google Drive</span>
             <span className="text-xs text-zinc-500">
-              {drive.connected ? 'Connected' : 'Not connected'}
+              {drive.connected ? (drive.email ?? 'Connected') : 'Not connected'}
             </span>
           </div>
 
+          {drive.connected && (
+            <p className="text-xs text-zinc-600">
+              Your data is linked to this Google account — reconnect with it on any device
+              (or after reinstalling) to get it back.
+            </p>
+          )}
+
           {drive.lastBackupAt && (
             <p className="text-xs text-zinc-600">
-              Last backup: {new Date(drive.lastBackupAt).toLocaleString()}
+              Last synced: {new Date(drive.lastBackupAt).toLocaleString()}
             </p>
           )}
 
@@ -97,7 +106,7 @@ export function BackupSection() {
               disabled={drive.status === 'connecting'}
               className="w-full rounded-lg bg-lime-500 py-3 text-sm font-semibold text-zinc-950 disabled:opacity-50"
             >
-              {drive.status === 'connecting' ? 'Connecting…' : 'Connect Google Drive'}
+              {drive.status === 'connecting' ? 'Connecting…' : 'Link Google Account'}
             </button>
           ) : (
             <>

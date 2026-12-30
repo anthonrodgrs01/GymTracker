@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BackupSection } from '../components/BackupSection'
 import { PastWorkoutForm } from '../components/PastWorkoutForm'
+import { ProfileSection } from '../components/ProfileSection'
 import { useAppData } from '../hooks/AppDataContext'
 import { useUndoToast } from '../hooks/UndoToastContext'
 import {
@@ -206,7 +207,8 @@ export function StatsScreen() {
         ))}
       </div>
 
-      <div className="mt-6">
+      <div className="mt-6 space-y-3">
+        <ProfileSection />
         <BackupSection />
       </div>
     </div>

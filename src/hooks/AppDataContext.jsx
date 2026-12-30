@@ -27,6 +27,8 @@ export function AppDataProvider({ children }) {
   const [goals, setGoalsState] = useState(() => loadJSON(KEYS.goals, []))
   const [splits, setSplitsState] = useState(seedDefaultSplits)
   const [exerciseLogs, setExerciseLogsState] = useState(() => loadJSON(KEYS.exerciseLogs, []))
+  const [profile, setProfileState] = useState(() => loadJSON(KEYS.profile, null))
+  const [steps, setStepsState] = useState(() => loadJSON(KEYS.steps, []))
 
   // Updater functions passed to setState must stay pure (React Strict Mode replays them),
   // so side effects like saving a stopped workout read this ref instead of nesting setState calls.
@@ -81,6 +83,22 @@ export function AppDataProvider({ children }) {
     setExerciseLogsState((prev) => {
       const next = typeof updater === 'function' ? updater(prev) : updater
       saveJSON(KEYS.exerciseLogs, next)
+      return next
+    })
+  }
+
+  function setProfile(updater) {
+    setProfileState((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater
+      saveJSON(KEYS.profile, next)
+      return next
+    })
+  }
+
+  function setSteps(updater) {
+    setStepsState((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater
+      saveJSON(KEYS.steps, next)
       return next
     })
   }
@@ -270,6 +288,19 @@ export function AppDataProvider({ children }) {
       setExerciseLogs((list) => [log, ...list].sort((a, b) => new Date(b.date) - new Date(a.date)))
     }
 
+    function saveProfile(patch) {
+      setProfile((prev) => ({ ...prev, ...patch, updatedAt: Date.now() }))
+    }
+
+    // One entry per date (YYYY-MM-DD), upserted — source is 'manual' or 'google_fit'.
+    function setStepsForDate(date, count, source = 'manual') {
+      setSteps((list) => {
+        const next = list.filter((s) => s.date !== date)
+        next.push({ date, count, source })
+        return next.sort((a, b) => a.date.localeCompare(b.date))
+      })
+    }
+
     // Wholesale restore from a backup (Drive or a local file). Missing fields are left untouched.
     function replaceAllData({
       workouts: w,
@@ -278,6 +309,8 @@ export function AppDataProvider({ children }) {
       activeWorkout: a,
       splits: s,
       exerciseLogs: e,
+      profile: pr,
+      steps: st,
     } = {}) {
       if (Array.isArray(w)) setWorkouts(w)
       if (Array.isArray(p)) setPrs(p)
@@ -285,6 +318,8 @@ export function AppDataProvider({ children }) {
       if (a !== undefined) setActiveWorkout(a)
       if (Array.isArray(s)) setSplits(s)
       if (Array.isArray(e)) setExerciseLogs(e)
+      if (pr !== undefined) setProfile(pr)
+      if (Array.isArray(st)) setSteps(st)
     }
 
     return {
@@ -311,13 +346,15 @@ export function AppDataProvider({ children }) {
       addExerciseLog,
       deleteExerciseLog,
       restoreExerciseLog,
+      saveProfile,
+      setStepsForDate,
       replaceAllData,
     }
   }, [])
 
   const value = useMemo(
-    () => ({ workouts, prs, activeWorkout, goals, splits, exerciseLogs, ...api }),
-    [workouts, prs, activeWorkout, goals, splits, exerciseLogs, api],
+    () => ({ workouts, prs, activeWorkout, goals, splits, exerciseLogs, profile, steps, ...api }),
+    [workouts, prs, activeWorkout, goals, splits, exerciseLogs, profile, steps, api],
   )
 
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>

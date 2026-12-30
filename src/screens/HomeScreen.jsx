@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { ExerciseLogForm } from '../components/ExerciseLogForm'
 import { GoalsSection } from '../components/GoalsSection'
 import { PastWorkoutForm } from '../components/PastWorkoutForm'
+import { StepsSection } from '../components/StepsSection'
 import { TagPills } from '../components/TagPills'
 import { useAppData } from '../hooks/AppDataContext'
 import { useElapsedSeconds } from '../hooks/useElapsedSeconds'
@@ -68,6 +69,8 @@ export function HomeScreen() {
     <div className="flex flex-1 flex-col px-5 pt-10">
       <div className="min-h-0 flex-1 space-y-6 overflow-y-auto pb-4">
         <h1 className="text-sm font-medium uppercase tracking-wide text-zinc-500">Gym Tracker</h1>
+
+        <StepsSection />
 
         <GoalsSection />
 

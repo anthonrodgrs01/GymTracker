@@ -4,6 +4,7 @@ import { registerSW } from 'virtual:pwa-register'
 import './index.css'
 import App from './App.jsx'
 import { AppDataProvider } from './hooks/AppDataContext'
+import { DriveBackupProvider } from './hooks/DriveBackupContext'
 import { UndoToastProvider } from './hooks/UndoToastContext'
 
 registerSW({ immediate: true })
@@ -12,7 +13,9 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <AppDataProvider>
       <UndoToastProvider>
-        <App />
+        <DriveBackupProvider>
+          <App />
+        </DriveBackupProvider>
       </UndoToastProvider>
     </AppDataProvider>
   </StrictMode>,

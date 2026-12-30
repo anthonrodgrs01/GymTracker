@@ -1,66 +1,6 @@
+import { authHeaders } from './googleAuth'
+
 const BACKUP_FILENAME = 'gym-tracker-backup.json'
-const SCOPE = 'https://www.googleapis.com/auth/drive.file'
-
-let tokenClient = null
-let accessToken = null
-
-function waitForGis() {
-  return new Promise((resolve, reject) => {
-    if (window.google?.accounts?.oauth2) {
-      resolve()
-      return
-    }
-    const start = Date.now()
-    const id = setInterval(() => {
-      if (window.google?.accounts?.oauth2) {
-        clearInterval(id)
-        resolve()
-      } else if (Date.now() - start > 10000) {
-        clearInterval(id)
-        reject(new Error('Google Sign-In script failed to load.'))
-      }
-    }, 100)
-  })
-}
-
-export function isDriveConnected() {
-  return Boolean(accessToken)
-}
-
-export async function connectGoogleDrive(clientId) {
-  await waitForGis()
-  return new Promise((resolve, reject) => {
-    tokenClient = window.google.accounts.oauth2.initTokenClient({
-      client_id: clientId,
-      scope: SCOPE,
-      callback: (response) => {
-        if (response.error) {
-          reject(new Error(response.error_description || response.error))
-          return
-        }
-        accessToken = response.access_token
-        resolve(accessToken)
-      },
-      error_callback: (err) => {
-        reject(new Error(err?.message || 'Google sign-in was cancelled.'))
-      },
-    })
-    tokenClient.requestAccessToken({ prompt: accessToken ? '' : 'consent' })
-  })
-}
-
-export function disconnectGoogleDrive() {
-  if (accessToken && window.google?.accounts?.oauth2) {
-    window.google.accounts.oauth2.revoke(accessToken, () => {})
-  }
-  accessToken = null
-  tokenClient = null
-}
-
-function authHeaders() {
-  if (!accessToken) throw new Error('Not connected to Google Drive.')
-  return { Authorization: `Bearer ${accessToken}` }
-}
 
 async function findBackupFile() {
   const params = new URLSearchParams({

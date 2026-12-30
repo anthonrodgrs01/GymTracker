@@ -6,6 +6,8 @@ export const KEYS = {
   splits: 'gym_splits',
   exerciseLogs: 'gym_exercise_logs',
   splitsSeeded: 'gym_splits_seeded',
+  profile: 'gym_profile',
+  steps: 'gym_steps',
 }
 
 export function loadJSON(key, fallback) {

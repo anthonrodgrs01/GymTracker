@@ -1,6 +1,15 @@
-export function serializeBackup({ workouts, prs, goals, activeWorkout, splits, exerciseLogs }) {
+export function serializeBackup({
+  workouts,
+  prs,
+  goals,
+  activeWorkout,
+  splits,
+  exerciseLogs,
+  profile,
+  steps,
+}) {
   return {
-    version: 2,
+    version: 4,
     exportedAt: new Date().toISOString(),
     workouts,
     prs,
@@ -8,6 +17,8 @@ export function serializeBackup({ workouts, prs, goals, activeWorkout, splits, e
     activeWorkout,
     splits,
     exerciseLogs,
+    profile,
+    steps,
   }
 }
 
